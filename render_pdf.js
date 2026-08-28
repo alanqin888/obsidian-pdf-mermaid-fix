@@ -183,6 +183,39 @@ async function convertMdToPdf(mdPath, outputPath) {
       table:not(.cover-table) tr:nth-child(even) td {
         background-color: #F8FAFC;
       }
+      /* 行内代码标签 (Inline Code Badge - 完美契合 Obsidian 暖橙红高亮与浅金底纹) */
+      code:not(pre code) {
+        color: #D97706;
+        background-color: #FFFBEB;
+        border: 1px solid #FDE68A;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+        font-size: 0.9em;
+        font-weight: 600;
+      }
+      
+      /* 代码块 (Code Block) */
+      pre {
+        background-color: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin: 12px 0;
+        overflow-x: auto;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      pre code {
+        color: #334155;
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+        font-size: 9.5pt;
+        line-height: 1.5;
+        background-color: transparent;
+        padding: 0;
+        border: none;
+      }
+      
       .mermaid {
         display: flex;
         justify-content: center;

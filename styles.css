@@ -117,5 +117,19 @@
 		break-inside: avoid !important;
 		page-break-inside: avoid !important;
 	}
+
+	/* 8. 行内代码标签高亮 (保持与 Obsidian Blue Topaz 暖橙红高亮一致) */
+	code:not(pre code),
+	.markdown-rendered code:not(pre code),
+	.markdown-preview-view code:not(pre code) {
+		color: #d97706 !important;
+		background-color: #fffbeb !important;
+		border: 1px solid #fde68a !important;
+		padding: 1px 5px !important;
+		border-radius: 4px !important;
+		font-weight: 600 !important;
+		-webkit-print-color-adjust: exact !important;
+		print-color-adjust: exact !important;
+	}
 }
 

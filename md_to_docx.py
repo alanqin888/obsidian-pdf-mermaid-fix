@@ -25,9 +25,11 @@ TABLE_HEADER_BG = "0C1A32"
 TABLE_BORDER = "D8DEE9"
 BODY_FONT = "PingFang SC"
 WEST_FONT = "Arial"
+INLINE_CODE_COLOR = "D97706"  # 经典暖橙红 (#D97706 / Amber 600)，完美还原 Obsidian 视觉效果
+INLINE_CODE_BG = "FFFBEB"     # 优雅浅暖金底纹 (#FFFBEB / Amber 50)
 
 
-def set_run_font(run, size: int | float | None = None, bold: bool | None = None, color: str | None = None):
+def set_run_font(run, size: int | float | None = None, bold: bool | None = None, color: str | None = None, bg_color: str | None = None):
     run.font.name = WEST_FONT
     run._element.rPr.rFonts.set(qn("w:eastAsia"), BODY_FONT)
     if size is not None:
@@ -36,6 +38,13 @@ def set_run_font(run, size: int | float | None = None, bold: bool | None = None,
         run.bold = bold
     if color is not None:
         run.font.color.rgb = RGBColor.from_string(color)
+    if bg_color is not None:
+        rPr = run._element.get_or_add_rPr()
+        shd = OxmlElement("w:shd")
+        shd.set(qn("w:val"), "clear")
+        shd.set(qn("w:color"), "auto")
+        shd.set(qn("w:fill"), bg_color)
+        rPr.append(shd)
 
 
 def set_paragraph_font(paragraph, size: int | float = 10.5, color: str = "1F2937"):
@@ -148,7 +157,9 @@ def add_formatted_text(paragraph, text: str, default_size=10.5, default_color="1
 
             if is_code:
                 run.font.name = "Courier New"
-                set_run_font(run, size=default_size - 0.5, bold=force_bold, color="334155" if not is_strike else color)
+                code_color = INLINE_CODE_COLOR if not is_strike else color
+                code_bg = INLINE_CODE_BG if not is_strike else None
+                set_run_font(run, size=default_size - 0.5, bold=force_bold or True, color=code_color, bg_color=code_bg)
             else:
                 set_run_font(run, size=default_size, bold=is_bold or force_bold, color=color)
 
