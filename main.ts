@@ -1,6 +1,12 @@
-import { App, FileSystemAdapter, MarkdownView, Notice, Plugin, PluginSettingTab, Setting, TFile } from 'obsidian';
-import { exec } from 'child_process';
+import { App, FileSystemAdapter, loadMermaid, MarkdownView, Notice, Plugin, PluginSettingTab, Setting, TFile } from 'obsidian';
+import { execFile } from 'child_process';
 import * as path from 'path';
+import {
+	buildPdfHtml,
+	extractCoverAndBody,
+	printHtmlToPdfWithElectron,
+	renderMarkdownToHtml,
+} from './pdf_exporter';
 
 interface PluginSettings {
 	pythonScriptPath: string;
@@ -128,38 +134,61 @@ export default class PdfMermaidFixPlugin extends Plugin {
 			const absoluteInputPath = path.join(basePath, file.path);
 			const absoluteOutputPath = absoluteInputPath.replace(/\.md$/, '.pdf');
 
-			const pluginDir = path.join(basePath, this.app.vault.configDir, 'plugins', this.manifest.id);
-			const scriptPath = path.join(pluginDir, 'render_pdf.js');
+			const mdContent = await this.app.vault.read(file);
+			const { title, tableHtml, bodyMd } = extractCoverAndBody(mdContent);
 
-			const nodePaths = ['/opt/homebrew/bin/node', '/usr/local/bin/node', 'node'];
-
-			const tryRun = (index: number) => {
-				if (index >= nodePaths.length) {
-					new Notice('PDF export failed. Node runtime not found.');
-					return;
+			let cachedMermaid: unknown = null;
+			const renderMermaid = async (code: string, index: number): Promise<string | null> => {
+				if (!cachedMermaid) {
+					cachedMermaid = await loadMermaid();
 				}
-				const nodeBin = nodePaths[index];
-				const cmd = `"${nodeBin}" "${scriptPath}" "${absoluteInputPath}" "${absoluteOutputPath}"`;
+				const mermaid = cachedMermaid as {
+					render?: (id: string, text: string, container?: HTMLElement) => Promise<{ svg: string } | string>;
+				};
+				if (!mermaid || typeof mermaid.render !== 'function') {
+					return null;
+				}
 
-				exec(cmd, (error, stdout, stderr) => {
-					if (error) {
-						if (error.code === 127 || error.message.includes('not found') || error.message.includes('ENOENT')) {
-							tryRun(index + 1);
-							return;
-						}
-						console.error(`PDF export error: ${error.message}\n${stderr}`);
-						new Notice(`PDF export failed: ${error.message}`);
-						return;
+				const themedCode = /^\s*%%\{init:/i.test(code)
+					? code
+					: `%%{init: {'theme': 'neutral'}}%%\n${code}`;
+
+				const tempEl = document.createElement('div');
+				tempEl.style.position = 'fixed';
+				tempEl.style.left = '-99999px';
+				tempEl.style.top = '-99999px';
+				tempEl.style.width = '1000px';
+				tempEl.style.visibility = 'hidden';
+				tempEl.style.pointerEvents = 'none';
+				document.body.appendChild(tempEl);
+
+				try {
+					const renderId = `md-export-mermaid-${Date.now()}-${index}`;
+					const res = await mermaid.render(renderId, themedCode, tempEl);
+					if (typeof res === 'string') {
+						return res;
 					}
-					new Notice('PDF export complete! Saved as: ' + file.path.replace(/\.md$/, '.pdf'));
-				});
+					if (res && typeof res === 'object' && typeof res.svg === 'string') {
+						return res.svg;
+					}
+					return null;
+				} catch (err) {
+					console.warn(`Mermaid render failed at block ${index}:`, err);
+					return null;
+				} finally {
+					tempEl.remove();
+				}
 			};
 
-			tryRun(0);
+			const bodyHtml = await renderMarkdownToHtml(bodyMd, renderMermaid);
+			const html = buildPdfHtml(title, tableHtml, bodyHtml);
+			await printHtmlToPdfWithElectron(html, absoluteOutputPath);
+
+			new Notice('PDF export complete! Saved as: ' + file.path.replace(/\.md$/, '.pdf'));
 		} catch (error) {
 			const err = error as Error;
 			console.error('Failed to export PDF:', err);
-			new Notice(`Failed to export PDF: ${err.message}`);
+			new Notice(`PDF export failed: ${err.message}`);
 		}
 	}
 
@@ -189,14 +218,12 @@ export default class PdfMermaidFixPlugin extends Plugin {
 					return;
 				}
 				const py = pythonPaths[index];
-				const cmd = `"${py}" "${scriptPath}" "${absoluteInputPath}" -o "${absoluteOutputPath}"`;
 
-				exec(cmd, (error, stdout, stderr) => {
+				execFile(py, [scriptPath, absoluteInputPath, '-o', absoluteOutputPath], (error, stdout, stderr) => {
 					if (error) {
 						console.error(`exec error with ${py}: ${error.message}`);
 						
-						// 127 通常表示命令未找到 (Command not found)
-						if (error.code === 127 || error.message.includes('not found') || error.message.includes('ENOENT')) {
+						if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
 							tryRun(index + 1);
 							return;
 						}
