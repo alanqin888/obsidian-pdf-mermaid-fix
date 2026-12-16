@@ -1,9 +1,9 @@
 {
 	"id": "pdf-mermaid-fix",
 	"name": "MD Export Pro",
-	"version": "1.8.1",
+	"version": "1.9.0",
 	"minAppVersion": "1.4.0",
-	"description": "Fixes Mermaid diagram truncation in PDF export, with unified centered titles, Executive Word/PDF Cover Page & Metadata tables, and clean typography.",
+	"description": "Zero-dependency offline A4 PDF export (Electron printToPDF + Mermaid SVG + executive cover page) and Word (.docx) export for Obsidian.",
 	"author": "Alan",
 	"authorUrl": "",
 	"isDesktopOnly": true
